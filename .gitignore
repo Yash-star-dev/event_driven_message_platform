@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+*.db
+*.log
+
+# Environments
+.env
+venv/
+.venv/
+
+# Migrations cache
+migrations/*.pyc
+
+# Node/Frontend (if expanded later)
+node_modules/
+build/
+dist/

@@ -1,0 +1,120 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Messaging Platform - Minimal UI</title>
+  <style>
+    body{font-family:system-ui,Arial;padding:16px;background:#0f172a;color:#e5e7eb}
+    h1{font-size:18px;margin:0 0 16px}
+    section{border:1px solid #1f2937;border-radius:10px;padding:12px;margin:10px 0;background:#111827}
+    label{display:block;font-size:12px;color:#9ca3af;margin:8px 0 4px}
+    input,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #1f2937;background:#0b1020;color:#e5e7eb}
+    button{background:#3b82f6;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;margin-right:8px}
+    small{color:#9ca3af}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    #log{white-space:pre-wrap;font-size:12px;color:#cbd5e1}
+  </style>
+</head>
+<body>
+  <h1>Event-Driven Messaging Platform</h1>
+  <section>
+    <h2>Auth</h2>
+    <div class="row">
+      <input id="phone" placeholder="E.164 phone e.g. +12025550123" />
+      <input id="pwd" placeholder="password" type="password" />
+      <button onclick="signup()">Sign Up</button>
+      <button onclick="login()">Login</button>
+      <small id="authMsg"></small>
+    </div>
+  </section>
+  <section>
+    <h2>Upload Users (CSV/JSON)</h2>
+    <input type="file" id="userFile" />
+    <button onclick="uploadUsers()">Upload</button>
+    <small id="ingestMsg"></small>
+  </section>
+  <section>
+    <h2>Create Template</h2>
+    <input id="tplName" placeholder="welcome" />
+    <textarea id="tplContent" placeholder="Hi {first_name}, welcome!"></textarea>
+    <button onclick="createTemplate()">Create</button>
+    <small id="tplMsg"></small>
+  </section>
+  <section>
+    <h2>Create Segment</h2>
+    <input id="segName" placeholder="subscribed_all" />
+    <textarea id="segRules" placeholder='{"conditions":[],"logical_operator":"and"}'></textarea>
+    <button onclick="createSegment()">Create</button>
+    <small id="segMsg"></small>
+  </section>
+  <section>
+    <h2>Create + Launch Campaign</h2>
+    <input id="cmpName" placeholder="welcome-campaign" />
+    <input id="cmpSegId" placeholder="segment id" />
+    <input id="cmpTplId" placeholder="template id" />
+    <button onclick="createCampaign()">Create</button>
+    <button onclick="launchCampaign()">Launch</button>
+    <small id="cmpMsg"></small>
+  </section>
+  <section>
+    <h2>Inbound Messages</h2>
+    <button onclick="loadInbound()">Refresh</button>
+    <div id="inbound"></div>
+  </section>
+  <section>
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+<script>
+const api = p=>fetch(p, {headers:auth()});
+const post = (p, b)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json',...auth()},body:JSON.stringify(b)});
+function auth(){ const t=localStorage.getItem('token'); return t?{'Authorization':'Bearer '+t}:{}};
+function log(x){ document.getElementById('log').textContent = (new Date()).toISOString()+"\n"+ (typeof x==='string'?x:JSON.stringify(x,null,2)); }
+async function signup(){
+  const phone=document.getElementById('phone').value; const pwd=document.getElementById('pwd').value;
+  const r=await post('/api/v1/users',{phone_number:phone,password:pwd}); const j=await r.json();
+  document.getElementById('authMsg').textContent=r.ok?'Signed up':'Sign up failed'; log(j);
+}
+async function login(){
+  const phone=document.getElementById('phone').value; const pwd=document.getElementById('pwd').value;
+  const r=await post('/api/v1/auth/login',{phone_number:phone,password:pwd}); const j=await r.json();
+  if(r.ok){ localStorage.setItem('token', j.access_token); document.getElementById('authMsg').textContent='Logged in'; } else { document.getElementById('authMsg').textContent='Login failed'; }
+  log(j);
+}
+async function uploadUsers(){
+  const f=document.getElementById('userFile').files[0]; if(!f) return;
+  const fd=new FormData(); fd.append('file', f);
+  const r=await fetch('/api/v1/ingest/users',{method:'POST',headers:auth(),body:fd}); const j=await r.json();
+  document.getElementById('ingestMsg').textContent=r.ok?`Created ${j.report.created}, Updated ${j.report.updated}`:'Upload failed'; log(j);
+}
+async function createTemplate(){
+  const name=document.getElementById('tplName').value; const content=document.getElementById('tplContent').value;
+  const r=await post('/api/v1/templates',{name,content,variables:['first_name']}); const j=await r.json();
+  if(r.ok){ localStorage.setItem('tplId', j.id); document.getElementById('tplMsg').textContent='Template '+j.id; } else { document.getElementById('tplMsg').textContent='Error'; }
+  log(j);
+}
+async function createSegment(){
+  const name=document.getElementById('segName').value; let rules={}; try{ rules=JSON.parse(document.getElementById('segRules').value);}catch{ rules={conditions:[]}};
+  const r=await post('/api/v1/segments',{name,rules}); const j=await r.json();
+  if(r.ok){ localStorage.setItem('segId', j.id); document.getElementById('segMsg').textContent='Segment '+j.id; } else { document.getElementById('segMsg').textContent='Error'; }
+  log(j);
+}
+async function createCampaign(){
+  const name=document.getElementById('cmpName').value; const segment_id=+(document.getElementById('cmpSegId').value||localStorage.getItem('segId')); const template_id=+(document.getElementById('cmpTplId').value||localStorage.getItem('tplId'));
+  const r=await post('/api/v1/campaigns',{name,segment_id,template_id}); const j=await r.json();
+  if(r.ok){ localStorage.setItem('cmpId', j.id||j.campaign?.id); document.getElementById('cmpMsg').textContent='Campaign created'; } else { document.getElementById('cmpMsg').textContent='Error'; }
+  log(j);
+}
+async function launchCampaign(){
+  const id=(document.getElementById('cmpId')?.value)||localStorage.getItem('cmpId');
+  const r=await fetch(`/api/v1/campaigns/${id}/launch`,{method:'POST',headers:auth()}); const j=await r.json();
+  document.getElementById('cmpMsg').textContent=r.ok?'Launched':'Error'; log(j);
+}
+async function loadInbound(){
+  const r=await api('/api/v1/inbound'); const j=await r.json();
+  document.getElementById('inbound').textContent = JSON.stringify(j.items?.slice(0,10)||[], null, 2);
+}
+</script>
+</body>
+</html>

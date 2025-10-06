@@ -1,0 +1,23 @@
+Flask==2.3.3
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+Flask-RESTful==0.3.10
+Flask-Cors==4.0.0
+python-dotenv==1.0.0
+python-dateutil==2.8.2
+pytz==2023.3
+twilio==8.4.0
+pandas==2.1.0
+SQLAlchemy==2.0.21
+psycopg2-binary==2.9.7
+Flask-JWT-Extended==4.5.2
+python-slugify==8.0.1
+jsonschema==4.19.0
+celery==5.3.4
+redis==5.0.1
+python-json-logger==2.0.7
+phonenumbers==8.13.45
+
+# Testing
+pytest==8.3.3
+pytest-cov==5.0.0
